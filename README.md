@@ -173,11 +173,16 @@ Input and output operations for well-known text is provided via the following fu
 
 #### Point clouds
 
-The `load_pointcloud(filename)` function can open `.las` and `.h5` as a `Table`. To add
+The `load_pointcloud(filename)` function can open `.las`, `.laz`, and `.h5` as a `Table`. To add
 a spatial acceleration `GridIndex` to the pointcloud, you must specify a grid spacing
 via `load_pointcloud(filename, spacing = 1.0)` (for a 1 metre grid). It is important to
 add the spatial index whenever you plan to make spatial queries, for example neighborhood
 search for noise filtering or PCA-based tasks.
+
+Pass `skip_synthetic = true` to `load_pointcloud` to omit points with the LAS Synthetic
+flag in `.las` and `.laz` files using supported point formats 6 and newer. With
+`getHeader = true`, the returned header gives the retained point count, counts by return,
+and XYZ bounds. If filtering removes every point, those counts and bounds are zero.
 
 The `save_pointcloud(filename, pointcloud)` function is able to save `.las` and `.h5`
 files.

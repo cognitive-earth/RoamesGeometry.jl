@@ -257,12 +257,22 @@ function hdf5_to_data(h5data::AbstractMatrix{UInt16}, ::Val{:color})
     @inbounds return [RGB(reinterpret(N0f16, h5data[1, i]), reinterpret(N0f16, h5data[2, i]), reinterpret(N0f16, h5data[3, i])) for i in 1:size(h5data, 2)]
 end
 
-function load_las(filename::AbstractString; spacing = nothing, getHeader = false)
+function load_las(filename::AbstractString; spacing = nothing, getHeader = false, skip_synthetic = false)
     (header, points) = load(filename)
+    source_count = length(points)
+
+    # Filter the Synthetic classification flag for point formats 6 and newer.
+    if skip_synthetic && header.data_format_id >= 0x06
+        filter!(!LasIO.synthetic, points)
+    end
 
     pointcloud = make_table(points,
                             SVector(header.x_offset, header.y_offset, header.z_offset),
                             SVector(header.x_scale, header.y_scale, header.z_scale))
+
+    if getHeader && length(points) < source_count
+        update_filtered_las_header!(header, pointcloud.position, pointcloud.returnnumber)
+    end
 
     if spacing === nothing
         if getHeader
@@ -277,6 +287,29 @@ function load_las(filename::AbstractString; spacing = nothing, getHeader = false
             return Table(merge(columns(pointcloud), (position = accelerate(pointcloud.position, GridIndex; spacing = spacing),)))
         end
     end
+end
+
+function update_filtered_las_header!(header::LasIO.LasHeader, positions, return_numbers)
+    # Point formats 6 and newer use the extended count fields.
+    header.records_count = 0
+    fill!(header.point_return_count, 0)
+    header.extended_number_of_point_records = length(positions)
+    counts = fill!(header.extended_number_of_points_by_return, 0)
+    for return_number in return_numbers
+        # LAS stores counts for returns 1 through 15.
+        if !iszero(return_number)
+            counts[return_number] += 1
+        end
+    end
+
+    bounds = isempty(positions) ? boundingbox(zero(eltype(positions))) : boundingbox(positions)
+    header.x_min = bounds.xmin
+    header.x_max = bounds.xmax
+    header.y_min = bounds.ymin
+    header.y_max = bounds.ymax
+    header.z_min = bounds.zmin
+    header.z_max = bounds.zmax
+    return header
 end
 
 function make_table(points::AbstractVector{LasPoint0}, offset, scale)
