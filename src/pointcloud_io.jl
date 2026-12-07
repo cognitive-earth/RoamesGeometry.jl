@@ -292,9 +292,14 @@ end
 """
     update_filtered_las_header!(header::LasIO.LasHeader, positions, return_numbers)
 
-THIS FUNCTION IS FOR FORMAT 6+ ONLY
+Update the counts and bounds of a decoded LAS header for point format 6 or newer.
 """
 function update_filtered_las_header!(header::LasIO.LasHeader, positions, return_numbers)
+    if header.data_format_id < 0x06
+        @warn "Filtered LAS header updates require point format 6 or newer" point_format = Int(header.data_format_id)
+        return header
+    end
+
     # Point formats 6 and newer use the extended count fields.
     header.records_count = 0
     fill!(header.point_return_count, 0)
