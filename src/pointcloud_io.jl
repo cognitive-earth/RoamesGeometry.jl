@@ -289,6 +289,11 @@ function load_las(filename::AbstractString; spacing = nothing, getHeader = false
     end
 end
 
+"""
+    update_filtered_las_header!(header::LasIO.LasHeader, positions, return_numbers)
+
+THIS FUNCTION IS FOR FORMAT 6+ ONLY
+"""
 function update_filtered_las_header!(header::LasIO.LasHeader, positions, return_numbers)
     # Point formats 6 and newer use the extended count fields.
     header.records_count = 0
